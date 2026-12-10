@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_dashboard"
+        android:icon="@drawable/ic_home_rounded"
+        android:title="Dashboard" />
+    <item
+        android:id="@+id/nav_eco_analytics"
+        android:icon="@drawable/ic_monitoring_rounded"
+        android:title="Eco Analytics" />
+    <item
+        android:id="@+id/nav_history"
+        android:icon="@drawable/ic_history_rounded"
+        android:title="History" />
+    <item
+        android:id="@+id/nav_settings"
+        android:icon="@drawable/ic_settings_rounded"
+        android:title="Settings" />
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_account_circle_rounded"
+        android:title="Profile" />
+</menu>

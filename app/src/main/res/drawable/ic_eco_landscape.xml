@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="120dp"
+    android:viewportWidth="360"
+    android:viewportHeight="120">
+  <!-- Sky background / soft hill -->
+  <path
+      android:fillColor="#E8F5E9"
+      android:pathData="M0,60 Q90,30 180,55 T360,45 L360,120 L0,120 Z"/>
+  <!-- Front green hill -->
+  <path
+      android:fillColor="#C8E6C9"
+      android:pathData="M0,75 Q120,50 240,70 T360,65 L360,120 L0,120 Z"/>
+  <!-- Eco Road -->
+  <path
+      android:fillColor="#81C784"
+      android:pathData="M140,120 L220,120 L195,65 L165,65 Z"/>
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M178,115 L182,115 L181,95 L179,95 Z M179,88 L181,88 L180.5,75 L179.5,75 Z"/>
+  <!-- Windmill 1 -->
+  <path
+      android:fillColor="#2E7D32"
+      android:pathData="M60,75 L62,75 L61.5,40 L60.5,40 Z"/>
+  <path
+      android:fillColor="#43A047"
+      android:pathData="M61,40 L70,32 L67,42 Z M61,40 L52,48 L58,38 Z M61,40 L63,51 L56,45 Z"/>
+  <!-- Windmill 2 -->
+  <path
+      android:fillColor="#2E7D32"
+      android:pathData="M290,70 L292,70 L291.5,30 L290.5,30 Z"/>
+  <path
+      android:fillColor="#43A047"
+      android:pathData="M291,30 L302,20 L298,33 Z M291,30 L280,39 L287,27 Z M291,30 L294,43 L285,36 Z"/>
+  <!-- Tree 1 -->
+  <path
+      android:fillColor="#1B5E20"
+      android:pathData="M100,80 L102,80 L102,90 L100,90 Z"/>
+  <path
+      android:fillColor="#2E7D32"
+      android:pathData="M101,65 L108,80 L94,80 Z M101,60 L106,72 L96,72 Z"/>
+  <!-- Tree 2 -->
+  <path
+      android:fillColor="#1B5E20"
+      android:pathData="M250,85 L252,85 L252,95 L250,95 Z"/>
+  <path
+      android:fillColor="#388E3C"
+      android:pathData="M251,70 L259,85 L243,85 Z M251,64 L257,76 L245,76 Z"/>
+</vector>

@@ -1,0 +1,66 @@
+<resources>
+    <string name="app_name">GreenRoute</string>
+    <string name="google_maps_key">AIzaSyAONSodD63GUv511K-mG2XyS-4pC8odJtU</string>
+
+    <!-- Settings Strings -->
+    <string name="title_settings">Settings</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="theme_light">Light Theme</string>
+    <string name="theme_dark">Dark Theme</string>
+    <string name="theme_system">System Default</string>
+
+    <string name="section_navigation">Navigation Preferences</string>
+    <string name="label_default_vehicle">Default Vehicle</string>
+    <string name="label_preferred_route">Preferred Route</string>
+
+    <string name="section_notifications">Notifications</string>
+    <string name="sw_traffic_alerts">Traffic Alerts</string>
+    <string name="sw_weather_alerts">Weather Alerts</string>
+    <string name="sw_eco_tips">Eco Tips</string>
+    <string name="sw_route_notifications">Route Notifications</string>
+
+    <string name="section_eco">Eco Settings</string>
+    <string name="sw_show_fuel">Show Fuel Cost</string>
+    <string name="sw_show_carbon">Show Carbon Emission</string>
+    <string name="sw_show_eco_score">Show Eco Score</string>
+    <string name="sw_show_ai_rec">Show AI Recommendation</string>
+
+    <string name="section_fuel_prices">Fuel Prices</string>
+    <string name="fuel_prices_subtitle">Set today\'s fuel prices for more accurate trip cost estimates</string>
+    <string name="label_petrol">⛽ Petrol</string>
+    <string name="label_diesel">⛽ Diesel</string>
+    <string name="fuel_prices_helper_text">Leave blank to use GreenRoute\'s default fuel prices.</string>
+    <string name="btn_save_fuel_prices">Save Fuel Prices</string>
+    <string name="btn_reset_fuel_prices">Use Default Prices</string>
+    <string name="msg_fuel_prices_updated">Fuel prices updated successfully.</string>
+    <string name="msg_fuel_prices_reset">Default fuel prices restored.</string>
+
+    <string name="section_location">Location</string>
+    <string name="sw_enable_location">Enable Current Location</string>
+    <string name="sw_high_accuracy">High Accuracy GPS</string>
+    <string name="sw_save_recent">Save Recent Locations</string>
+    <string name="btn_clear_history">Clear Search History</string>
+
+    <string name="section_language">Language</string>
+
+    <string name="section_account">Account</string>
+    <string name="btn_profile">Profile</string>
+    <string name="btn_change_password">Change Password</string>
+    <string name="btn_logout">Logout</string>
+
+    <string name="section_about">About</string>
+    <string name="app_version">App Version 1.0.0</string>
+    <string name="btn_privacy">Privacy Policy</string>
+    <string name="btn_terms">Terms &amp; Conditions</string>
+    <string name="btn_share">Share App</string>
+    <string name="btn_rate">Rate App</string>
+    <string name="btn_contact">Contact Developer</string>
+
+    <!-- Reset Settings Strings -->
+    <string name="btn_reset_settings">Reset All Settings</string>
+    <string name="dialog_reset_title">Reset Settings</string>
+    <string name="dialog_reset_message">Are you sure you want to reset all GreenRoute settings to default values?</string>
+    <string name="msg_reset_success">Settings reset successfully.</string>
+    <!-- Firebase / Google Auth -->
+    <string name="default_web_client_id" translatable="false">1032338271182-vksv5v7h7v5v5v5v5v5v5v5v5v5v5v.apps.googleusercontent.com</string>
+</resources>

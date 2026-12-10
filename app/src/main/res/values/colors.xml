@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary Theme Colors -->
+    <color name="primary">#2E7D32</color>
+    <color name="primary_dark">#1B5E20</color>
+    <color name="primary_light">#E8F5E9</color>
+    <color name="secondary">#43A047</color>
+    <color name="textPrimary">#212121</color>
+    <color name="textSecondary">#757575</color>
+    <!-- Backgrounds -->
+    <color name="background">#FFFFFF</color>
+    <color name="background_secondary">#F5F7FA</color>
+    <color name="card_background">#FFFFFF</color>
+
+    <!-- Text Colors -->
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#757575</color>
+    <color name="divider">#E0E0E0</color>
+
+    <!-- Utility Colors -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="error">#D32F2F</color>
+    <color name="ripple_color">#202E7D32</color>
+
+    <!-- Compatibility -->
+    <color name="purple_200">#BB86FC</color>
+    <color name="purple_500">#2E7D32</color>
+    <color name="purple_700">#1B5E20</color>
+    <color name="teal_200">#43A047</color>
+    <color name="teal_700">#1B5E20</color>
+    <color name="accent">#4CAF50</color>
+</resources>

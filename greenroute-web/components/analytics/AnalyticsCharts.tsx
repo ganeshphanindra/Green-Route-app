@@ -1,0 +1,278 @@
+'use client';
+
+import React from 'react';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  RadialLinearScale,
+  Title,
+  Tooltip,
+  Legend,
+  Filler,
+} from 'chart.js';
+import { Line, Bar, Doughnut, Radar } from 'react-chartjs-2';
+import { motion } from 'framer-motion';
+import { useMounted } from '@/hooks/useMounted';
+
+// Register Chart.js modules
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  RadialLinearScale,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+);
+
+export interface AnalyticsChartsProps {
+  tripsCount?: number;
+  totalCo2?: number;
+  totalDistance?: number;
+  ecoScore?: number;
+}
+
+export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
+  tripsCount = 12,
+  totalCo2 = 18.5,
+  totalDistance = 142.0,
+  ecoScore = 88,
+}) => {
+  const mounted = useMounted();
+
+  if (!mounted) {
+    return (
+      <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div
+            key={i}
+            className="h-64 rounded-3xl bg-white/80 dark:bg-zinc-900/80 animate-pulse border border-[#C8E6C9]"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  // Chart 1: Carbon Saved Trend (Line Chart)
+  const carbonSavedData = {
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    datasets: [
+      {
+        label: 'Carbon Saved (kg CO2e)',
+        data: [2.1, 3.4, 1.8, 4.2, 3.9, 5.1, Number((totalCo2 / 3).toFixed(1))],
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#059669',
+        pointRadius: 4,
+      },
+    ],
+  };
+
+  // Chart 2: Weekly Trips (Bar Chart)
+  const weeklyTripsData = {
+    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+    datasets: [
+      {
+        label: 'Trips Completed',
+        data: [3, 5, 8, Math.max(4, tripsCount)],
+        backgroundColor: '#059669',
+        borderRadius: 12,
+      },
+    ],
+  };
+
+  // Chart 3: Monthly Distance (Bar Chart)
+  const monthlyDistanceData = {
+    labels: ['May', 'Jun', 'Jul', 'Aug'],
+    datasets: [
+      {
+        label: 'Distance (km)',
+        data: [45, 82, 110, Math.max(90, Math.round(totalDistance))],
+        backgroundColor: '#0d9488',
+        borderRadius: 12,
+      },
+    ],
+  };
+
+  // Chart 4: Fuel Saved (Doughnut Chart)
+  const fuelSavedData = {
+    labels: ['Petrol Saved (L)', 'Diesel Saved (L)', 'Electric Power (kWh)'],
+    datasets: [
+      {
+        data: [14.2, 9.8, 28.5],
+        backgroundColor: ['#10b981', '#0d9488', '#34d399'],
+        borderWidth: 0,
+      },
+    ],
+  };
+
+  // Chart 5: CO2 Reduction by Vehicle (Doughnut Chart matching Android palette)
+  const vehicleReductionData = {
+    labels: ['Car', 'Bike', 'Bus', 'Cycle'],
+    datasets: [
+      {
+        data: [81, 38, 4, 8],
+        backgroundColor: ['#2E7D32', '#FBC02D', '#E53935', '#1565C0'],
+        borderWidth: 0,
+      },
+    ],
+  };
+
+  // Chart 6: Eco Score Radar Chart
+  const ecoScoreRadarData = {
+    labels: [
+      'Sustainability',
+      'Fuel Savings',
+      'Active Commute',
+      'Trip Efficiency',
+      'Consistency',
+    ],
+    datasets: [
+      {
+        label: 'Eco Performance',
+        data: [ecoScore, 85, 92, 78, 90],
+        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+        borderColor: '#10b981',
+        pointBackgroundColor: '#047857',
+      },
+    ],
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'top' as const,
+        labels: {
+          font: { family: 'sans-serif', size: 12 },
+        },
+      },
+    },
+  };
+
+  return (
+    <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+      {/* 1. Carbon Saved Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            🌱 Carbon Saved Trend
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">Weekly</span>
+        </div>
+        <div className="h-56">
+          <Line data={carbonSavedData} options={chartOptions} />
+        </div>
+      </motion.div>
+
+      {/* 2. Weekly Trips Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.05 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            🚴 Weekly Trips Activity
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">Monthly</span>
+        </div>
+        <div className="h-56">
+          <Bar data={weeklyTripsData} options={chartOptions} />
+        </div>
+      </motion.div>
+
+      {/* 3. Monthly Distance Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            📍 Monthly Distance
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">2026</span>
+        </div>
+        <div className="h-56">
+          <Bar data={monthlyDistanceData} options={chartOptions} />
+        </div>
+      </motion.div>
+
+      {/* 4. Fuel Saved Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.15 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            ⛽ Fuel Saved Breakdown
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">Energy</span>
+        </div>
+        <div className="h-56 flex items-center justify-center">
+          <Doughnut data={fuelSavedData} options={chartOptions} />
+        </div>
+      </motion.div>
+
+      {/* 5. CO2 Reduction Breakdown */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.2 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            🚗 CO₂ Reduction Share
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">Transport</span>
+        </div>
+        <div className="h-56 flex items-center justify-center">
+          <Doughnut data={vehicleReductionData} options={chartOptions} />
+        </div>
+      </motion.div>
+
+      {/* 6. Eco Score Radar Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.25 }}
+        className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-5 shadow-xl border border-emerald-200/60 dark:border-emerald-900/40"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+            🏆 Eco Score Rating
+          </h3>
+          <span className="text-xs font-bold text-emerald-600">
+            {Math.round(ecoScore)} / 100
+          </span>
+        </div>
+        <div className="h-56 flex items-center justify-center">
+          <Radar data={ecoScoreRadarData} options={chartOptions} />
+        </div>
+      </motion.div>
+    </div>
+  );
+};

@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Wheels -->
+    <path
+        android:fillColor="#1B5E20"
+        android:pathData="M5,18 C6.66,18 8,16.66 8,15 C8,13.34 6.66,12 5,12 C3.34,12 2,13.34 2,15 C2,16.66 3.34,18 5,18 Z M19,18 C20.66,18 22,16.66 22,15 C22,13.34 20.66,12 19,12 C17.34,12 16,13.34 16,15 C16,16.66 17.34,18 19,18 Z"/>
+    <!-- Frame & Body -->
+    <path
+        android:fillColor="#2E7D32"
+        android:pathData="M17.8,7.8 C17.4,7.3 16.7,7 16,7 L13,7 L11.5,9.5 L8.5,9.5 L7.8,8 L5,8 L5,9.5 L7,9.5 L8.5,12.5 L12,12.5 L14,9.5 L16.2,9.5 L18,12 L19.5,12 L17.8,7.8 Z"/>
+    <!-- Accents & Rims -->
+    <path
+        android:fillColor="#66BB6A"
+        android:pathData="M5,16.5 C5.83,16.5 6.5,15.83 6.5,15 C6.5,14.17 5.83,13.5 5,13.5 C4.17,13.5 3.5,14.17 3.5,15 C3.5,15.83 4.17,16.5 5,16.5 Z M19,16.5 C19.83,16.5 20.5,15.83 20.5,15 C20.5,14.17 19.83,13.5 19,13.5 C18.17,13.5 17.5,14.17 17.5,15 C17.5,15.83 18.17,16.5 19,16.5 Z"/>
+</vector>

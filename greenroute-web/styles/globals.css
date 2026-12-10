@@ -1,0 +1,8 @@
+/* Global custom styles for GreenRoute Web */
+@import "tailwindcss";
+
+:root {
+  --primary-green: #10b981;
+  --dark-green: #065f46;
+  --accent-green: #34d399;
+}
