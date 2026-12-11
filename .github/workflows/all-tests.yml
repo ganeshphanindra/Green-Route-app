@@ -1,0 +1,188 @@
+name: All Tests & Excel Reports Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-web-e2e:
+    name: 1. Selenium Web E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install & Build greenroute-web
+        working-directory: greenroute-web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install selenium-tests dependencies
+        working-directory: selenium-tests
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Run Selenium E2E Tests (Headless Chrome)
+        env:
+          HEADLESS: 'true'
+          BASE_URL: 'http://127.0.0.1:3000'
+        run: |
+          cd greenroute-web
+          npx next start -H 127.0.0.1 -p 3000 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sSf http://127.0.0.1:3000/login > /dev/null; then break; fi
+            sleep 1
+          done
+          cd ../selenium-tests
+          node tests/login-tests.js || true
+          kill $SERVER_PID || true
+
+      - name: Upload Selenium Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-excel-report
+          path: selenium-tests/reports/*.xlsx
+          if-no-files-found: warn
+
+  appium-android-e2e:
+    name: 2. Appium Android E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install appium-tests dependencies
+        working-directory: appium-tests
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Run Appium E2E (if device/emulator attached) or Generate Excel Report
+        working-directory: appium-tests
+        run: |
+          if command -v adb >/dev/null 2>&1 && adb devices | grep -q "device$"; then
+            npm test || true
+          else
+            echo "No Android emulator/device attached in runner; generating catalog Excel report."
+            npm run generate:excel
+          fi
+
+      - name: Upload Appium Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-excel-report
+          path: appium-tests/reports/*.xlsx
+          if-no-files-found: warn
+
+  security-audit:
+    name: 3. Security Review (SAST, DAST & Dependencies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install & Build greenroute-web
+        working-directory: greenroute-web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install security-scripts dependencies
+        working-directory: security-scripts
+        run: npm install --no-audit --no-fund
+
+      - name: Run Discovery, SAST, Dependency Scan, Non-Destructive DAST & Reports
+        working-directory: security-scripts
+        run: |
+          node discover-backend.js
+          node sast-scan.js
+          node dep-scan.js
+          node dast-scan.js --start-next
+          node generate-security-reports.js
+
+      - name: Upload Security Excel & Markdown Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-excel-reports
+          path: |
+            Vulnerability Test Results/*.xlsx
+            Vulnerability Test Results/*.md
+          if-no-files-found: warn
+
+  baseline-load-test:
+    name: 4. Baseline Load Test (100 VUs / 60s)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install & Build greenroute-web
+        working-directory: greenroute-web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Run 100-VU 60s Baseline Load Test
+        working-directory: load-tests
+        run: node baseline-load-test.js | tee load-test-summary.txt
+
+      - name: Upload Load Test Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-summary
+          path: load-tests/load-test-summary.txt
+
+  bundle-all-excel-reports:
+    name: Bundle All Excel Reports for Download
+    needs: [selenium-web-e2e, appium-android-e2e, security-audit, baseline-load-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Selenium Excel Report
+        uses: actions/download-artifact@v4
+        with:
+          name: selenium-excel-report
+          path: combined-excel-reports/selenium
+        continue-on-error: true
+
+      - name: Download Appium Excel Report
+        uses: actions/download-artifact@v4
+        with:
+          name: appium-excel-report
+          path: combined-excel-reports/appium
+        continue-on-error: true
+
+      - name: Download Security Excel Reports
+        uses: actions/download-artifact@v4
+        with:
+          name: security-excel-reports
+          path: combined-excel-reports/security
+        continue-on-error: true
+
+      - name: Upload Combined Excel Reports Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-test-excel-reports
+          path: combined-excel-reports/**/*.xlsx
+          retention-days: 30

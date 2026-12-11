@@ -11,6 +11,11 @@ import {
   UserProfileData,
 } from '@/firebase/firestore';
 import { AnalyticsCharts } from '@/components/analytics/AnalyticsCharts';
+import {
+  computeAndroidAnalytics,
+  AndroidAnalyticsResult,
+  formatAndroidNumber,
+} from '@/utils/analyticsSync';
 import { Navbar } from '@/components/navigation/Navbar';
 
 import { useMounted } from '@/hooks/useMounted';
@@ -21,12 +26,9 @@ export default function AnalyticsPage() {
   const mounted = useMounted();
   const [profile, setProfile] = useState<UserProfileData | null>(null);
 
-  const [stats, setStats] = useState({
-    co2Saved: 18.5,
-    ecoScore: 88,
-    totalTrips: 12,
-    distanceTravelled: 142.0,
-  });
+  const [analytics, setAnalytics] = useState<AndroidAnalyticsResult>(() =>
+    computeAndroidAnalytics([])
+  );
 
   // Redirect if not logged in
   useEffect(() => {
@@ -42,34 +44,12 @@ export default function AnalyticsPage() {
     getUserProfile(user.uid).then((data) => {
       if (data) {
         setProfile(data);
-        setStats((prev) => ({
-          ...prev,
-          co2Saved: data.co2Saved || prev.co2Saved,
-          ecoScore: data.ecoScore || prev.ecoScore,
-          totalTrips: data.totalTrips || prev.totalTrips,
-          distanceTravelled: data.distanceTravelled || prev.distanceTravelled,
-        }));
       }
     });
 
     const unsubscribe = subscribeDashboardStats(user.uid, (snapshot) => {
-      let calculatedCo2 = 0.0;
-      let calculatedDistance = 0.0;
-      const count = snapshot.size;
-
-      snapshot.docs.forEach((docSnap) => {
-        const d = docSnap.data();
-        calculatedCo2 += Number(d.emission || d.co2Saved || 0.0);
-        calculatedDistance += Number(d.distance || 0.0);
-      });
-
-      setStats((prev) => ({
-        ...prev,
-        totalTrips: count > 0 ? count : prev.totalTrips,
-        co2Saved: calculatedCo2 > 0 ? calculatedCo2 : prev.co2Saved,
-        distanceTravelled:
-          calculatedDistance > 0 ? calculatedDistance : prev.distanceTravelled,
-      }));
+      const docs = snapshot.docs.map((docSnap) => docSnap.data() as Record<string, unknown>);
+      setAnalytics(computeAndroidAnalytics(docs));
     });
 
     return () => unsubscribe();
@@ -123,7 +103,7 @@ export default function AnalyticsPage() {
               <span className="text-[11px] font-bold">CO2 Avoided</span>
             </div>
             <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-              {stats.co2Saved.toFixed(1)} kg
+              {formatAndroidNumber(analytics.totalCo2SavedKg)} kg
             </span>
           </motion.div>
 
@@ -138,7 +118,7 @@ export default function AnalyticsPage() {
               <span className="text-[11px] font-bold">Eco Score</span>
             </div>
             <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-              {Math.round(stats.ecoScore)} / 100
+              {analytics.avgEcoScore.toFixed(1)} ★
             </span>
           </motion.div>
 
@@ -153,7 +133,7 @@ export default function AnalyticsPage() {
               <span className="text-[11px] font-bold">Total Trips</span>
             </div>
             <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-              {stats.totalTrips}
+              {analytics.totalTrips}
             </span>
           </motion.div>
 
@@ -168,7 +148,7 @@ export default function AnalyticsPage() {
               <span className="text-[11px] font-bold">Total Distance</span>
             </div>
             <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-              {stats.distanceTravelled.toFixed(1)} km
+              {formatAndroidNumber(analytics.totalDistanceKm)} km
             </span>
           </motion.div>
         </div>
@@ -180,17 +160,12 @@ export default function AnalyticsPage() {
           className="w-full bg-[#E8F5E9] dark:bg-emerald-950/80 border border-[#C8E6C9] dark:border-emerald-800/60 rounded-2xl p-3.5 text-center my-1 shadow-sm"
         >
           <span className="text-xs sm:text-sm font-extrabold text-[#2E7D32] dark:text-emerald-300">
-            Eco Badge: 🏆 Carbon Saver Pro | Today: 1 | Week: 15 | Month: {stats.totalTrips || 19} | Fuel Saved: {(stats.distanceTravelled / 15.0).toFixed(1)} L | Eco Score: 4.8 ★
+            Eco Badge: 🏆 Carbon Saver Pro | Active Days: {analytics.activeDaysThisWeek} | Trips: {analytics.totalTrips} | Fuel Saved: {formatAndroidNumber(analytics.totalFuelSavedL)} L | Money Saved: ₹{formatAndroidNumber(analytics.totalMoneySaved)} | Eco Score: {analytics.avgEcoScore.toFixed(1)} ★
           </span>
         </motion.div>
 
         {/* 6 Chart.js Animated Graphs Component */}
-        <AnalyticsCharts
-          tripsCount={stats.totalTrips}
-          totalCo2={stats.co2Saved}
-          totalDistance={stats.distanceTravelled}
-          ecoScore={stats.ecoScore}
-        />
+        <AnalyticsCharts analytics={analytics} />
 
         {/* User Summary Footer */}
         <div className="text-center text-xs text-gray-500 dark:text-gray-400 py-2 font-medium">

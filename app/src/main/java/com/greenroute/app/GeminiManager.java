@@ -29,7 +29,7 @@ public class GeminiManager {
 
     private static final String TAG = "GeminiManager";
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-    private static final String[] MODELS = {"gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash-lite"};
+    private static final String[] MODELS = {"gemini-3.8-flash", "gemini-3.5-flash-lite"};
     private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
     public static final String FALLBACK_OFFLINE_MESSAGE = "I'm currently offline or unable to connect. Please check your network connection and try again.";
 
@@ -246,8 +246,7 @@ public class GeminiManager {
             }
         }
 
-        // Fallback to local.properties key
-        return "AQ.Ab8RN6Ky7RVO-KBVI9Py70DF9KplN4OaM8GGHv2l_Z1nz6JduQ";
+        return "";
     }
 
     private String parseResponseText(String jsonStr) {

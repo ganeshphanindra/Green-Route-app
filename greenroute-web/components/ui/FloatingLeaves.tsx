@@ -44,7 +44,7 @@ export const FloatingLeaves: React.FC = () => {
           className="absolute text-emerald-400/40 dark:text-emerald-300/30"
         >
           <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full">
-            <path d="M17 8C8 10 59 16.17 3.83 12 1.95 7.83 3.83 5.95 5.95 5.95 12 8 17 8 17M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
+            <path d="M17 8C8 10 59 16.17 3.83 12 1.95 7.83 3.83 5.95 5.95 5.95 12 8 17 8 17 8M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
           </svg>
         </motion.div>
       ))}

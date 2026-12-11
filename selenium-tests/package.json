@@ -1,0 +1,15 @@
+{
+  "name": "greenroute-selenium-tests",
+  "version": "1.0.0",
+  "description": "Selenium WebDriver E2E functionality tests and 300+ test case Excel reporting for the GreenRoute web frontend",
+  "main": "tests/login-tests.js",
+  "scripts": {
+    "test": "node tests/login-tests.js",
+    "test:headless": "HEADLESS=true node tests/login-tests.js",
+    "generate:excel": "node scripts/generate-test-cases-excel.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.29.0"
+  }
+}

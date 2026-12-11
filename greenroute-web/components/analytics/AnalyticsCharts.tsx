@@ -16,6 +16,7 @@ import {
   Filler,
 } from 'chart.js';
 import { Line, Bar, Doughnut, Radar } from 'react-chartjs-2';
+import { AndroidAnalyticsResult, computeAndroidAnalytics } from '@/utils/analyticsSync';
 import { motion } from 'framer-motion';
 import { useMounted } from '@/hooks/useMounted';
 
@@ -35,19 +36,12 @@ ChartJS.register(
 );
 
 export interface AnalyticsChartsProps {
-  tripsCount?: number;
-  totalCo2?: number;
-  totalDistance?: number;
-  ecoScore?: number;
+  analytics?: AndroidAnalyticsResult;
 }
 
-export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
-  tripsCount = 12,
-  totalCo2 = 18.5,
-  totalDistance = 142.0,
-  ecoScore = 88,
-}) => {
+export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ analytics }) => {
   const mounted = useMounted();
+  const data = analytics ?? computeAndroidAnalytics([]);
 
   if (!mounted) {
     return (
@@ -68,7 +62,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
     datasets: [
       {
         label: 'Carbon Saved (kg CO2e)',
-        data: [2.1, 3.4, 1.8, 4.2, 3.9, 5.1, Number((totalCo2 / 3).toFixed(1))],
+        data: data.weeklyCarbonSaved.map((v) => Number(v.toFixed(2))),
         borderColor: '#10b981',
         backgroundColor: 'rgba(16, 185, 129, 0.15)',
         fill: true,
@@ -85,7 +79,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
     datasets: [
       {
         label: 'Trips Completed',
-        data: [3, 5, 8, Math.max(4, tripsCount)],
+        data: data.weeklyTripsMonth,
         backgroundColor: '#059669',
         borderRadius: 12,
       },
@@ -94,11 +88,11 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
 
   // Chart 3: Monthly Distance (Bar Chart)
   const monthlyDistanceData = {
-    labels: ['May', 'Jun', 'Jul', 'Aug'],
+    labels: data.monthlyLabels,
     datasets: [
       {
         label: 'Distance (km)',
-        data: [45, 82, 110, Math.max(90, Math.round(totalDistance))],
+        data: data.monthlyDistances.map((v) => Number(v.toFixed(1))),
         backgroundColor: '#0d9488',
         borderRadius: 12,
       },
@@ -107,10 +101,14 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
 
   // Chart 4: Fuel Saved (Doughnut Chart)
   const fuelSavedData = {
-    labels: ['Petrol Saved (L)', 'Diesel Saved (L)', 'Electric Power (kWh)'],
+    labels: ['Petrol Saved (L)', 'Diesel Saved (L)', 'EV/Active Power (kWh)'],
     datasets: [
       {
-        data: [14.2, 9.8, 28.5],
+        data: [
+          Number(data.petrolSavedL.toFixed(1)),
+          Number(data.dieselSavedL.toFixed(1)),
+          Number(data.electricPowerKwh.toFixed(1)),
+        ],
         backgroundColor: ['#10b981', '#0d9488', '#34d399'],
         borderWidth: 0,
       },
@@ -122,12 +120,23 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
     labels: ['Car', 'Bike', 'Bus', 'Cycle'],
     datasets: [
       {
-        data: [81, 38, 4, 8],
+        data: [data.carTrips, data.bikeTrips, data.busTrips, data.cycleTrips],
         backgroundColor: ['#2E7D32', '#FBC02D', '#E53935', '#1565C0'],
         borderWidth: 0,
       },
     ],
   };
+
+  const ecoScorePct = Math.min(100, Math.round((data.avgEcoScore / 5) * 100));
+  const fuelEfficiencyPct =
+    data.totalDistanceKm > 0
+      ? Math.min(100, Math.round((data.totalFuelSavedL / (data.totalDistanceKm / 15)) * 100))
+      : 0;
+  const activeCommutePct =
+    data.totalTrips > 0
+      ? Math.min(100, Math.round(((data.cycleTrips + data.busTrips) / data.totalTrips) * 100))
+      : 0;
+  const consistencyPct = Math.min(100, Math.round((data.activeDaysThisWeek / 7) * 100));
 
   // Chart 6: Eco Score Radar Chart
   const ecoScoreRadarData = {
@@ -141,7 +150,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
     datasets: [
       {
         label: 'Eco Performance',
-        data: [ecoScore, 85, 92, 78, 90],
+        data: [ecoScorePct, fuelEfficiencyPct, activeCommutePct, ecoScorePct, consistencyPct],
         backgroundColor: 'rgba(16, 185, 129, 0.2)',
         borderColor: '#10b981',
         pointBackgroundColor: '#047857',
@@ -266,7 +275,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
             🏆 Eco Score Rating
           </h3>
           <span className="text-xs font-bold text-emerald-600">
-            {Math.round(ecoScore)} / 100
+            {data.avgEcoScore.toFixed(1)} ★
           </span>
         </div>
         <div className="h-56 flex items-center justify-center">

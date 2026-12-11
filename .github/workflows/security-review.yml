@@ -1,0 +1,146 @@
+name: DevSecOps Backend Security Review
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      dast_base_url:
+        description: 'Optional live API base URL for non-destructive DAST probes'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+
+jobs:
+  security-assessment:
+    name: Automated Security Review (Discovery, SAST, DAST & Dependencies)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install security report generator dependencies
+        working-directory: security-scripts
+        run: npm install --no-audit --no-fund
+
+      - name: 1. Detect Backend Technology & Discover Endpoints
+        id: discover
+        working-directory: security-scripts
+        run: |
+          node discover-backend.js
+          node -e "
+            const fs = require('fs');
+            const inv = JSON.parse(fs.readFileSync('../Vulnerability Test Results/.cache/inventory.json', 'utf8'));
+            const names = inv.stack.frameworks.map(f => f.name).join(', ') || 'Auto-detected';
+            console.log('Detected Frameworks:', names);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'has_node=' + fs.existsSync('../greenroute-web/package.json') + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'has_gradle=' + fs.existsSync('../build.gradle.kts') + '\n');
+          "
+
+      - name: 2. Run Semgrep SAST Scan (SARIF + Non-Blocking Collect)
+        uses: semgrep/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: >-
+            p/security-audit
+            p/owasp-top-ten
+            p/javascript
+            p/typescript
+            p/java
+            p/secrets
+
+      - name: 2b. Run Custom Framework-Agnostic SAST Scanner
+        working-directory: security-scripts
+        run: node sast-scan.js
+
+      - name: 3. Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 3b. Run Trivy Filesystem Vulnerability & Misconfig Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+          format: 'table'
+
+      - name: 3c. Run GitHub Dependency Review (Pull Requests — Critical Gate)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        continue-on-error: true
+        with:
+          fail-on-severity: critical
+
+      - name: 3d. Run Dependency Audit Collector
+        working-directory: security-scripts
+        run: node dep-scan.js
+
+      - name: 4. Run Non-Destructive API DAST Checks (When Target Available)
+        working-directory: security-scripts
+        env:
+          DAST_BASE_URL: ${{ github.event.inputs.dast_base_url || vars.DAST_BASE_URL || '' }}
+        run: |
+          if [ -n "$DAST_BASE_URL" ]; then
+            node dast-scan.js
+          elif [ "${{ steps.discover.outputs.has_node }}" = "true" ] && [ -d "../greenroute-web" ]; then
+            cd ../greenroute-web && npm ci --no-audit --no-fund && npm run build && cd ../security-scripts
+            node dast-scan.js --start-next
+          else
+            node dast-scan.js
+          fi
+
+      - name: 5. Generate Security Markdown & Excel Reports
+        working-directory: security-scripts
+        run: node generate-security-reports.js
+
+      - name: 6. Upload Security Reports as Workflow Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnerability-test-results
+          path: |
+            Vulnerability Test Results/*.md
+            Vulnerability Test Results/*.xlsx
+          retention-days: 30
+
+      - name: 7. Publish Executive & Dependency Summary to GitHub Step Summary
+        if: always()
+        run: |
+          cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat "Vulnerability Test Results/dependency-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 8. Enforce Gate — Fail Only on Critical Vulnerabilities
+        working-directory: security-scripts
+        run: |
+          node -e "
+            const fs = require('fs');
+            const sast = JSON.parse(fs.readFileSync('../Vulnerability Test Results/.cache/sast-findings.json', 'utf8'));
+            const deps = JSON.parse(fs.readFileSync('../Vulnerability Test Results/.cache/dep-findings.json', 'utf8'));
+            const critApp = sast.summary?.Critical || 0;
+            const critDep = deps.npmMetadata?.critical || 0;
+            console.log('Critical App Findings:', critApp, '| Critical Dependency Findings:', critDep);
+            if (critApp > 0 || critDep > 0) {
+              console.error('Failing CI pipeline: Critical vulnerabilities detected.');
+              process.exit(1);
+            }
+            console.log('Passed CI Critical Gate (0 Critical vulnerabilities).');
+          "

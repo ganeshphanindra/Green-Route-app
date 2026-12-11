@@ -1,0 +1,17 @@
+{
+  "name": "greenroute-security-automation",
+  "version": "1.0.0",
+  "description": "Framework-agnostic DevSecOps discovery, SAST, non-destructive DAST, dependency scanning, and Excel/Markdown reporting for GreenRoute",
+  "private": true,
+  "scripts": {
+    "discover": "node discover-backend.js",
+    "sast": "node sast-scan.js",
+    "deps": "node dep-scan.js",
+    "dast": "node dast-scan.js",
+    "report": "node generate-security-reports.js",
+    "all": "node discover-backend.js && node sast-scan.js && node dep-scan.js && node generate-security-reports.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

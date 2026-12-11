@@ -26,6 +26,7 @@ import {
   subscribeDashboardStats,
   TripHistoryItem,
 } from '@/firebase/firestore';
+import { normalizeTripRecord, parseTimestampMs } from '@/utils/analyticsSync';
 import { exportTripsToCSV, exportTripsToJSON, exportTripsToPDF } from '@/utils/reportExporter';
 import { Navbar } from '@/components/navigation/Navbar';
 import { Snackbar, SnackbarType } from '@/components/ui/Snackbar';
@@ -102,61 +103,25 @@ export default function HistoryPage() {
     getUserTripHistory(user.uid)
       .then((data) => {
         if (data && data.length > 0) {
-          setTrips(data);
+          setTrips(
+            data.map((item) =>
+              normalizeTripRecord(item.id || '', item as unknown as Record<string, unknown>)
+            )
+          );
         } else {
-          // Sample fallback trips if history is empty
-          setTrips([
-            {
-              id: 'sample-1',
-              userId: user.uid,
-              source: 'Central Park, City Center',
-              destination: 'GreenTech Park, Sector 5',
-              vehicle: 'Bicycle',
-              distance: 12.4,
-              duration: '35 mins',
-              emission: 0.0,
-              ecoScore: 98,
-              recommendation: '🌟 Zero Emission Route! Saved 2.3 kg CO2e.',
-              date: '2026-08-05',
-            },
-            {
-              id: 'sample-2',
-              userId: user.uid,
-              source: 'Metro Station North',
-              destination: 'City Mall Plaza',
-              vehicle: 'Bus',
-              distance: 18.2,
-              duration: '28 mins',
-              emission: 0.91,
-              ecoScore: 88,
-              recommendation: 'Public transit route avoided 2.5 kg CO2e.',
-              date: '2026-08-04',
-            },
-            {
-              id: 'sample-3',
-              userId: user.uid,
-              source: 'Residential Complex',
-              destination: 'University Campus',
-              vehicle: 'Car',
-              distance: 8.5,
-              duration: '18 mins',
-              emission: 1.61,
-              ecoScore: 72,
-              recommendation: 'Consider switching to Electric Vehicle or Bus.',
-              date: '2026-08-02',
-            },
-          ]);
+          setTrips([]);
         }
       })
       .finally(() => setLoading(false));
 
     const unsubscribe = subscribeDashboardStats(user.uid, (snapshot) => {
       if (snapshot && !snapshot.empty) {
-        const liveTrips: TripHistoryItem[] = snapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...(docSnap.data() as TripHistoryItem),
-        }));
+        const liveTrips: TripHistoryItem[] = snapshot.docs.map((docSnap) =>
+          normalizeTripRecord(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
         setTrips(liveTrips);
+      } else {
+        setTrips([]);
       }
     });
 
@@ -193,9 +158,12 @@ export default function HistoryPage() {
         if (sortBy === 'distance') return b.distance - a.distance;
         if (sortBy === 'carbon') return (a.emission || 0) - (b.emission || 0); // lower emission first
         if (sortBy === 'score') return Number(b.ecoScore || 0) - Number(a.ecoScore || 0);
-        if (sortBy === 'oldest')
-          return (a.date || '').localeCompare(b.date || '');
-        return (b.date || '').localeCompare(a.date || ''); // newest default
+        const tsA = parseTimestampMs(a.timestamp);
+        const tsB = parseTimestampMs(b.timestamp);
+        if (sortBy === 'oldest') {
+          return tsA !== tsB ? tsA - tsB : (a.date || '').localeCompare(b.date || '');
+        }
+        return tsB !== tsA ? tsB - tsA : (b.date || '').localeCompare(a.date || ''); // newest default
       });
   }, [trips, searchQuery, selectedVehicleFilter, sortBy]);
 

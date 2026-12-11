@@ -1,12 +1,7 @@
 import { NextResponse } from 'next/server';
+import { GoogleGenAI } from '@google/genai';
 
-// Currently supported Google Gemini Models matching Android GeminiManager.java
-const GEMINI_MODELS = [
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-2.0-flash',
-];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
 const SYSTEM_INSTRUCTION = `You are GreenRoute AI, an intelligent eco-friendly travel and navigation assistant for the GreenRoute application.
 You assist users with green routes, eco-friendly navigation, reducing carbon emissions, vehicle selection, Eco Analytics, trip history, and app settings.
@@ -18,6 +13,127 @@ If the user request corresponds to an app action or screen navigation, include a
   "destination": "destination name if applicable"
 }
 Always make sure 'message' contains a clear, helpful response for the user.`;
+
+function detectFallbackAction(prompt: string): string {
+  const lower = prompt.toLowerCase();
+  if (lower.includes('analytics') || lower.includes('chart') || lower.includes('badge')) {
+    return 'OPEN_ANALYTICS';
+  }
+  if (lower.includes('history') || lower.includes('recent trip')) {
+    return 'OPEN_HISTORY';
+  }
+  if (lower.includes('setting') || lower.includes('dark mode')) {
+    return 'OPEN_SETTINGS';
+  }
+  if (lower.includes('profile') || lower.includes('account')) {
+    return 'OPEN_PROFILE';
+  }
+  if (lower.includes('route') || lower.includes('navigate') || lower.includes('go to')) {
+    return 'OPEN_NAVIGATION';
+  }
+  return 'NONE';
+}
+
+function parseGeminiPayload(rawText: string): {
+  message: string;
+  action: string;
+  destination?: string;
+} {
+  const trimmed = rawText.trim();
+  const stripped = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    const parsed = JSON.parse(stripped) as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object') {
+      const msg =
+        typeof parsed.message === 'string' && parsed.message.trim()
+          ? parsed.message.trim()
+          : stripped;
+      const action =
+        typeof parsed.action === 'string' && parsed.action.trim()
+          ? parsed.action.trim()
+          : 'NONE';
+      const destination =
+        typeof parsed.destination === 'string' && parsed.destination.trim()
+          ? parsed.destination.trim()
+          : undefined;
+      return { message: msg, action, destination };
+    }
+  } catch {
+    // Plain text or malformed JSON: return text as-is without fences
+  }
+
+  return { message: stripped || trimmed, action: 'NONE' };
+}
+
+function classifyGeminiError(statusCode: number, message: string): { status: number; diagnostic: string } {
+  const msgLower = message.toLowerCase();
+
+  if (
+    statusCode === 401 ||
+    msgLower.includes('api key not valid') ||
+    msgLower.includes('api_key_invalid') ||
+    msgLower.includes('access_token_type_unsupported') ||
+    msgLower.includes('unauthenticated')
+  ) {
+    return {
+      status: 401,
+      diagnostic:
+        'Invalid Gemini API key. Please set a valid Google AI Studio API key (starting with "AIza") in GEMINI_API_KEY in .env.local.',
+    };
+  }
+
+  if (statusCode === 403 || msgLower.includes('permission_denied') || msgLower.includes('permission denied')) {
+    return {
+      status: 403,
+      diagnostic:
+        'Gemini API permission denied. Ensure the Generative Language API is enabled and the API key has no conflicting restrictions.',
+    };
+  }
+
+  if (statusCode === 429 || msgLower.includes('quota') || msgLower.includes('resource_exhausted') || msgLower.includes('rate limit')) {
+    return {
+      status: 429,
+      diagnostic: 'Gemini API quota exceeded. Please wait a moment or check your Google AI Studio quota.',
+    };
+  }
+
+  if (statusCode === 404 || msgLower.includes('not found') || msgLower.includes('not_found') || msgLower.includes('unsupported')) {
+    return {
+      status: 404,
+      diagnostic: 'Unsupported Gemini model. The configured model is not available for this API key.',
+    };
+  }
+
+  if (
+    msgLower.includes('fetch failed') ||
+    msgLower.includes('enotfound') ||
+    msgLower.includes('econnrefused') ||
+    msgLower.includes('etimedout') ||
+    msgLower.includes('network') ||
+    msgLower.includes('timeout')
+  ) {
+    return {
+      status: 503,
+      diagnostic: 'Network connection failure while contacting Gemini API. Please check your internet connection.',
+    };
+  }
+
+  if (statusCode >= 500) {
+    return {
+      status: 502,
+      diagnostic: 'Gemini API server error. Google AI service is temporarily unavailable.',
+    };
+  }
+
+  return {
+    status: statusCode || 500,
+    diagnostic: message || 'Unexpected error communicating with Gemini API.',
+  };
+}
 
 export async function POST(req: Request) {
   try {
@@ -31,135 +147,78 @@ export async function POST(req: Request) {
       );
     }
 
-    // Read server-side GEMINI_API_KEY only
-    const apiKey = process.env.GEMINI_API_KEY || '';
-
-    if (!apiKey || !apiKey.trim()) {
-      return NextResponse.json({
-        success: false,
-        error: 'Gemini API key is not configured.',
-        text: 'Gemini API key is not configured in .env.local.',
-      });
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Gemini API key is not configured in .env.local.',
+          text: 'Gemini API key is not configured in .env.local.',
+          action: detectFallbackAction(prompt),
+        },
+        { status: 500 }
+      );
     }
 
+    const ai = new GoogleGenAI({ apiKey });
     let responseText = '';
     let lastStatusCode = 0;
     let lastErrorMessage = '';
 
-    // Attempt generation with model fallback chain
-    for (const modelName of GEMINI_MODELS) {
+    for (const model of GEMINI_MODELS) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey.trim()}`;
-        
-        const payload = {
-          systemInstruction: {
-            parts: [{ text: SYSTEM_INSTRUCTION }],
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt.trim(),
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
           },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: prompt.trim() }],
-            },
-          ],
-        };
-
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey.trim(),
-          },
-          body: JSON.stringify(payload),
         });
 
-        lastStatusCode = res.status;
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.candidates && data.candidates.length > 0) {
-            const candidate = data.candidates[0];
-            if (candidate.content && candidate.content.parts && candidate.content.parts.length > 0) {
-              responseText = candidate.content.parts[0].text.trim();
-              if (responseText) break; // Success!
-            }
-          }
-        } else {
-          const errData = await res.json().catch(() => ({}));
-          lastErrorMessage = errData?.error?.message || `HTTP ${res.status}`;
-          console.warn(`[Gemini Model Fallback]: '${modelName}' failed with status ${res.status}:`, lastErrorMessage);
+        const text = response.text?.trim() || '';
+        if (text) {
+          responseText = text;
+          break;
         }
       } catch (err: unknown) {
+        const errObj = err as { status?: number; message?: string };
+        lastStatusCode = typeof errObj?.status === 'number' ? errObj.status : 0;
         lastErrorMessage = err instanceof Error ? err.message : String(err);
-        console.warn(`[Gemini Model Exception]: '${modelName}' request error:`, lastErrorMessage);
+        console.warn(`[Gemini SDK] Model '${model}' failed (${lastStatusCode}):`, lastErrorMessage);
+
+        // Stop immediately on auth/permission/quota errors; no need to retry other models
+        if (lastStatusCode === 401 || lastStatusCode === 403 || lastStatusCode === 429) {
+          break;
+        }
       }
     }
 
-    // Diagnostic error handling if all models fail
     if (!responseText) {
-      let diagnosticMessage = 'Unable to reach Gemini service.';
-
-      if (lastStatusCode === 401 || lastStatusCode === 403) {
-        diagnosticMessage = 'Gemini API authentication or permission problem.';
-      } else if (lastStatusCode === 429) {
-        diagnosticMessage = 'Gemini request limit reached. Please try again shortly.';
-      } else if (lastStatusCode >= 500) {
-        diagnosticMessage = 'Gemini service temporarily unavailable.';
-      }
-
-      // Keyword fallback for offline/command handling if network fails
-      let action = 'NONE';
-      const lower = prompt.toLowerCase();
-
-      if (lower.includes('analytics') || lower.includes('chart') || lower.includes('badge')) {
-        action = 'OPEN_ANALYTICS';
-      } else if (lower.includes('history') || lower.includes('recent trip')) {
-        action = 'OPEN_HISTORY';
-      } else if (lower.includes('setting') || lower.includes('dark mode')) {
-        action = 'OPEN_SETTINGS';
-      } else if (lower.includes('profile') || lower.includes('account')) {
-        action = 'OPEN_PROFILE';
-      } else if (lower.includes('tip') || lower.includes('eco tip')) {
-        action = 'ECO_TIPS';
-      }
-
-      return NextResponse.json({
-        success: false,
-        text: diagnosticMessage,
-        action,
-      });
+      const { status, diagnostic } = classifyGeminiError(lastStatusCode, lastErrorMessage);
+      return NextResponse.json(
+        {
+          success: false,
+          error: diagnostic,
+          text: diagnostic,
+          action: detectFallbackAction(prompt),
+        },
+        { status }
+      );
     }
 
-    // Parse action JSON block if returned by Gemini response
-    let action = 'NONE';
-    let messageText = responseText;
-    let destination = '';
-
-    try {
-      const jsonMatch = responseText.match(/\{[\s\S]*"action"[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.action) action = parsed.action;
-        if (parsed.message) messageText = parsed.message;
-        if (parsed.destination) destination = parsed.destination;
-      }
-    } catch {
-      // Non-JSON raw text fallback
-    }
+    const parsed = parseGeminiPayload(responseText);
 
     return NextResponse.json({
       success: true,
-      text: messageText,
-      rawText: responseText,
-      action,
-      destination,
+      text: parsed.message,
+      action: parsed.action,
+      ...(parsed.destination ? { destination: parsed.destination } : {}),
     });
-  } catch (globalErr: unknown) {
-    const msg = globalErr instanceof Error ? globalErr.message : String(globalErr);
-    console.error('[Gemini Server API Exception]:', msg);
-    return NextResponse.json({
-      success: false,
-      error: 'Unable to reach Gemini service.',
-      text: 'Unable to reach Gemini service.',
-    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json(
+      { success: false, error: message, text: message },
+      { status: 500 }
+    );
   }
 }

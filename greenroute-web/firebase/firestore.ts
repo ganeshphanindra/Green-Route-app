@@ -133,10 +133,15 @@ export async function updateUserProfileData(
   updateData: Partial<UserProfileData>
 ): Promise<void> {
   const userRef = doc(db, COLLECTION_USERS, uid);
-  await updateDoc(userRef, {
-    ...updateData,
-    updatedAt: serverTimestamp(),
-  });
+  await setDoc(
+    userRef,
+    {
+      uid,
+      ...updateData,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 }
 
 /**
